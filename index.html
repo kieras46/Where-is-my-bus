@@ -95,6 +95,9 @@ input[type="search"] { padding-block: 9px; }
 .answer .big { font-size: 52px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
 .answer .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .answer .sub { color: var(--muted); font-size: 15px; }
+.answer .other { border-top: 1px dashed var(--line); padding-top: 8px; margin-top: 8px; }
+.answer .other .e { font-weight: 700; }
+.answer .other .e.ok { color: var(--ok); } .answer .other .e.warn { color: var(--warn); } .answer .other .e.bad { color: var(--bad); }
 .answer a { color: var(--accent); font-weight: 700; }
 .chip { display: inline-block; padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: 15px; }
 .chip.ok { background: var(--ok-bg); color: var(--ok); }
@@ -140,6 +143,7 @@ input[type="search"] { padding-block: 9px; }
 .mapbar { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .mapbar button { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 10px 12px; cursor: pointer; font-weight: 700; }
 .mapbar button:disabled { opacity: .5; cursor: default; }
+.busicon.other span { background: #5f6773; color: #fff; }
 .busicon span { display: flex; align-items: center; justify-content: center; width: 44px; height: 28px; border-radius: 8px; background: var(--accent); color: var(--accent-fg);
   border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.45); font: 900 15px var(--font-body); }
 .leaflet-container { font-family: var(--font-body); }
@@ -230,7 +234,7 @@ const I18N = {
     histLoading: "Loading…", histErr: "Could not load history. Try again.", histDemo: "History is not available in demo mode.",
     histNote: "Actual times are estimated from GPS positions recorded about once a minute, so they can be a minute or so off.",
     colStop: "Stop", colSched: "Sched.", colExp: "Expected", colActual: "Actual", yourStop: "Your stop",
-    reached: (n, t) => `Reached ${n} at ${t}`, notRecorded: "Your stop was not recorded on this trip.", dash: "–", vehicle: id => `Vehicle ${id}`, schoolService: "School service", operatedBy: n => `Operated by ${n}`, more: n => `+${n} more bus${n > 1 ? "es" : ""} on this run`,
+    reached: (n, t) => `Reached ${n} at ${t}`, notRecorded: "Your stop was not recorded on this trip.", dash: "–", vehicle: id => `Vehicle ${id}`, schoolService: "School service", operatedBy: n => `Operated by ${n}`, more: n => `+${n} more bus${n > 1 ? "es" : ""} on this run`, otherBus: "Another bus:", runAt: t => `run ${t}`, otherSched: "scheduled", otherExp: "expected", otherPassed: "already passed your stop", otherNoPos: "no position yet",
     mapRoute: "Whole route", mapBus: "Find the bus", mapPick: "Choose your stop to see the route on the map.",
     mapErr: "The map could not be loaded. Check your connection and try again.",
     mapNote: "Purple line: bus route. Dots: stops (grey = already passed). Map © OpenStreetMap contributors."
@@ -252,7 +256,7 @@ const I18N = {
     histLoading: "Ładowanie…", histErr: "Nie można pobrać historii. Spróbuj ponownie.", histDemo: "Historia nie jest dostępna w trybie pokazowym.",
     histNote: "Rzeczywiste godziny są szacowane z pozycji GPS zapisywanych mniej więcej raz na minutę, więc mogą się różnić o minutę.",
     colStop: "Przystanek", colSched: "Plan", colExp: "Oczek.", colActual: "Fakt", yourStop: "Twój przystanek",
-    reached: (n, t) => `Dojechał do: ${n} o ${t}`, notRecorded: "Nie zarejestrowano Twojego przystanku w tym kursie.", dash: "–", vehicle: id => `Pojazd ${id}`, schoolService: "Autobus szkolny", operatedBy: n => `Operator: ${n}`, more: n => `+${n} ${n === 1 ? "autobus" : "autobusy"} więcej na tym kursie`,
+    reached: (n, t) => `Dojechał do: ${n} o ${t}`, notRecorded: "Nie zarejestrowano Twojego przystanku w tym kursie.", dash: "–", vehicle: id => `Pojazd ${id}`, schoolService: "Autobus szkolny", operatedBy: n => `Operator: ${n}`, more: n => `+${n} ${n === 1 ? "autobus" : "autobusy"} więcej na tym kursie`, otherBus: "Drugi autobus:", runAt: t => `kurs ${t}`, otherSched: "planowo", otherExp: "oczekiwany", otherPassed: "już minął Twój przystanek", otherNoPos: "brak pozycji",
     mapRoute: "Cała trasa", mapBus: "Znajdź autobus", mapPick: "Wybierz swój przystanek, aby zobaczyć trasę na mapie.",
     mapErr: "Nie można wczytać mapy. Sprawdź połączenie i spróbuj ponownie.",
     mapNote: "Fioletowa linia: trasa autobusu. Kropki: przystanki (szare = już minięte). Mapa © współtwórcy OpenStreetMap."
@@ -263,7 +267,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
 const demoMode = !CONFIG.API_BASE;
-const S = { lang: store.get("gb:lang") === "pl" ? "pl" : "en", mode: "live", services: [], svc: null, stop: null, tripId: null, vehicles: [], fetchedAt: null, error: false, demoT0: Date.now() };
+const S = { runManual: false, lang: store.get("gb:lang") === "pl" ? "pl" : "en", mode: "live", services: [], svc: null, stop: null, tripId: null, vehicles: [], fetchedAt: null, error: false, demoT0: Date.now() };
 const HIST = { svcId: null, days: [], date: null, trips: [], sel: null, state: "idle", err: "" }; // state: idle | loading | ok | err
 const MAP = { ready: null, map: null, group: null, key: "", stops: [], userIdx: -1, bus: null, bounds: null };
 const t = () => I18N[S.lang];
@@ -317,13 +321,48 @@ function project(pts, lat, lon, now, win = 25) {
 }
 
 /* ---- live data ---- */
-function pickVehicles(tr, now) {
-  const first = schedMs(tr.stops[0][1], now), o = tr.stops[0][0], d = tr.stops[tr.stops.length - 1][0];
-  const score = v => (v.originRef && v.originRef === o ? 1 : 0) + (v.destinationRef && v.destinationRef === d ? 1 : 0);
-  const ok = S.vehicles.filter(v => v.recorded && Date.now() - v.recorded < 600000 &&
-    (!v.aimedDeparture || Math.abs(v.aimedDeparture - first) < 12 * 60000));
-  const best = Math.max(0, ...ok.map(score));
-  return ok.filter(v => score(v) === best).sort((a, b) => b.recorded - a.recorded);
+const freshVehicles = () => S.vehicles.filter(v => v.recorded && Date.now() - v.recorded < 600000);
+const tripPts = (tr, now) => tr.stops.map(([a, tm]) => ({ a, ...stopInfo(a), ms: schedMs(tm, now) }));
+/* every bus belongs to ITS OWN run (by scheduled start, then origin/destination), not to the run chosen in the dropdown:
+   two runs 5 minutes apart (705, 881) have two buses on the road at once */
+function matchTrip(v, now) {
+  let best = null;
+  for (const tr of S.svc.trips) {
+    if (!runsOn(tr, now)) continue;
+    const st = tr.stops, first = schedMs(st[0][1], now), last = schedMs(st[st.length - 1][1], now);
+    if (now < first - 25 * 60000 || now > last + 15 * 60000) continue;
+    const rank = (v.originRef && v.originRef === st[0][0] ? 1 : 0) + (v.destinationRef && v.destinationRef === st[st.length - 1][0] ? 1 : 0);
+    let dt;
+    if (v.aimedDeparture) { dt = Math.abs(v.aimedDeparture - first); if (dt > 4 * 60000) continue; }
+    else { const pr = v.lat != null ? project(tripPts(tr, now), v.lat, v.lon, now) : null; if (!pr) continue; dt = pr.dist; }
+    if (!best || rank > best.rank || (rank === best.rank && dt < best.dt)) best = { tr, rank, dt };
+  }
+  return best ? best.tr : null;
+}
+/* all buses on runs that serve my stop, each measured against its own timetable */
+function buildFleet(now) {
+  const out = [], cache = new Map();
+  for (const v of freshVehicles()) {
+    const tr = matchTrip(v, now); if (!tr) continue;
+    if (!cache.has(tr)) cache.set(tr, tripPts(tr, now));
+    const pts = cache.get(tr), mi = pts.findIndex(p => p.a === S.stop);
+    const pr = v.lat != null ? project(pts, v.lat, v.lon, now) : null;
+    let d = v.delaySec != null ? v.delaySec : pr ? Math.round((v.posTime - pr.schedAt) / 1000) : null;
+    if (d != null && pr && pr.p === 0 && d < 0) d = 0;      // waiting at the first stop cannot be "early"
+    const prog = pr ? pr.p : null;
+    out.push({ v, trip: tr, pts, mi, prog, d, expMine: mi >= 0 && d != null ? pts[mi].ms + d * 1000 : null,
+               passedMine: mi >= 0 && prog != null && prog >= mi });
+  }
+  return out;
+}
+/* when the person has not chosen a run, follow the run whose bus has not passed their stop yet */
+function autoRun() {
+  if (S.runManual || !S.stop || demoMode) return;
+  const now = Date.now(), fleet = buildFleet(now).filter(x => x.mi >= 0);
+  const cur = fleet.some(x => x.trip.id === S.tripId && !x.passedMine);
+  if (cur) return;
+  const next = fleet.filter(x => !x.passedMine).sort((a, b) => (a.expMine || a.pts[a.mi].ms) - (b.expMine || b.pts[b.mi].ms))[0];
+  if (next && next.trip.id !== S.tripId) { chooseTrip(next.trip.id); renderStatic(); }
 }
 function demoVehicles() {
   const tr = trip(); if (!tr) return [];
@@ -346,7 +385,7 @@ async function poll() {
     S.vehicles = (j.vehicles || []).map(v => ({ ...v, posTime: v.recorded }));
     S.fetchedAt = Date.now(); S.error = false;
   } catch (e) { S.error = true; }
-  renderLive();
+  autoRun(); renderLive();
   if (S.mode === "map") renderMap();
 }
 
@@ -359,29 +398,24 @@ function delayText(d) {
 function deltaText(d) { const m = Math.round(d / 60); return m > 0 ? `+${m} min` : m < 0 ? `−${-m} min` : t().onTimeShort; }
 function analyse(now) {
   const tr = trip();
-  const pts = tr.stops.map(([a, tm]) => ({ a, ...stopInfo(a), ms: schedMs(tm, now) }));
+  const pts = tripPts(tr, now);
   const first = pts[0].ms, last = pts[pts.length - 1].ms;
   const runs = runsOn(tr, now), inWindow = runs && now > first - 25 * 60000 && now < last + 15 * 60000;
   const myIdx = pts.findIndex(p => p.a === S.stop);
-  const info = vv => {
-    const pr = vv.lat != null ? project(pts, vv.lat, vv.lon, now) : null;
-    let dd = vv.delaySec != null ? vv.delaySec : pr ? Math.round((vv.posTime - pr.schedAt) / 1000) : null;
-    if (dd != null && pr && pr.p === 0 && dd < 0) dd = 0; // waiting at the first stop cannot be "early"
-    return { v: vv, prog: pr ? pr.p : null, d: dd };
-  };
-  const all = inWindow ? pickVehicles(tr, now).map(info) : [];
-  // several buses on one run: follow the one that is closest before my stop
-  const before = all.filter(x => x.prog != null && myIdx >= 0 && x.prog < myIdx).sort((a, b) => b.prog - a.prog);
-  const main = before[0] || all[0] || null;
+  const fleet = buildFleet(now).filter(x => x.mi >= 0);
+  const mine = inWindow ? fleet.filter(x => x.trip === tr) : [];
+  // several buses on the selected run: follow the one that is closest before my stop
+  const before = mine.filter(x => x.prog != null && x.prog < myIdx).sort((a, b) => b.prog - a.prog);
+  const main = before[0] || mine[0] || null;
   const v = main ? main.v : null, prog = main ? main.prog : null, d = main ? main.d : null;
-  const others = all.filter(x => x !== main).map(x => x.v);
+  const others = fleet.filter(x => x !== main);              // buses of other runs (or copies) that also serve my stop
   const rows = pts.map((p, i) => {
     const exp = d != null ? p.ms + d * 1000 : null;
     const passed = !!v && (prog != null ? i <= prog : exp != null && exp < now - 30000);
     return { i, a: p.a, ms: p.ms, exp, passed };
   });
   const status = v && d != null ? classify(d) : "idle";
-  return { rows, runs, inWindow, v, d, prog, others, status, first, nextIdx: v ? rows.findIndex(r => !r.passed) : -1 };
+  return { rows, runs, inWindow, v, d, prog, others, fleet, status, first, nextIdx: v ? rows.findIndex(r => !r.passed) : -1 };
 }
 function verdict(row, A) {
   const L = t();
@@ -526,7 +560,7 @@ function setService(id, fresh) {
   const saved = store.get("gb:stop:" + S.svc.id) || (S.svc.oldIds || []).map(o => store.get("gb:stop:" + o)).find(Boolean);
   const known = S.svc.trips.some(tr => tr.stops.some(([a]) => a === saved));
   S.stop = known ? saved : (demoMode && S.svc.stops["43000632501"] ? "43000632501" : null);
-  S.vehicles = []; S.demoT0 = Date.now();
+  S.vehicles = []; S.runManual = false; S.demoT0 = Date.now();
   HIST.svcId = null; HIST.date = null; HIST.trips = []; HIST.sel = null; HIST.state = "idle";
   renderServiceSelect(); renderStopSelect(); chooseTrip(); renderStatic(); renderLive(); poll();
   if (S.mode === "map") renderMap();
@@ -582,8 +616,16 @@ function answerHtml(A, tr, now, inMap) {
       : ` · <a href="#map" data-go="map">${L.map}</a>`;
     const veh = v.id && v.id !== "DEMO" ? ` · ${esc(L.vehicle(v.id))}` : "";
     html += `<div class="sub"><strong>${L.busNow}</strong> ${where}${link}${veh}</div>`;
-    if (A.others && A.others.length) html += `<div class="sub">${L.more(A.others.length)}</div>`;
   }
+  (A.others || []).forEach(o => {
+    const mineRow = o.pts[o.mi], veh = o.v.id && o.v.id !== "DEMO" ? " · " + esc(L.vehicle(o.v.id)) : "";
+    const run = L.runAt(hhmm(o.pts[0].ms));
+    let txt;
+    if (o.passedMine) txt = L.otherPassed;
+    else if (o.expMine != null) txt = `${L.otherSched} ${hhmm(mineRow.ms)} → ${L.otherExp} <span class="e ${classify(o.d)}">${hhmm(o.expMine)} (${deltaText(o.d)})</span>`;
+    else txt = L.otherNoPos;
+    html += `<div class="sub other"><strong>${L.otherBus}</strong> ${esc(run)}${veh}<br>${txt}</div>`;
+  });
   return html;
 }
 
@@ -741,10 +783,10 @@ async function renderMap() {
     } else { MAP.bus.setLatLng(ll); MAP.bus.setTooltipContent(tip); }
   } else if (MAP.bus) { MAP.group.removeLayer(MAP.bus); MAP.bus = null; }
   (MAP.others || []).forEach(m => MAP.group.removeLayer(m)); MAP.others = [];
-  (A.others || []).forEach(o => {                       // other buses on the same run
-    if (o.lat == null) return;
-    MAP.others.push(Lf.circleMarker([o.lat, o.lon], { radius: 7, weight: 2, color: "#fff", fillColor: "#888", fillOpacity: .95 })
-      .addTo(MAP.group).bindTooltip(o.id ? esc(L.vehicle(o.id)) : ""));
+  (A.fleet || []).filter(o => o.v !== A.v && o.v.lat != null).forEach(o => {       // every other bus on a run that serves my stop
+    const tip = (o.v.id ? esc(L.vehicle(o.v.id)) + " · " : "") + esc(L.runAt(hhmm(o.pts[0].ms))) + (o.d != null ? " · " + delayText(o.d) : "");
+    MAP.others.push(Lf.marker([o.v.lat, o.v.lon], { icon: Lf.divIcon({ className: "busicon other", html: `<span>${esc(S.svc.line)}</span>`, iconSize: [44, 28], iconAnchor: [22, 14] }), keyboard: false })
+      .addTo(MAP.group).bindTooltip(tip, { direction: "top", offset: [0, -14] }));
   });
   $("mapBus").disabled = !MAP.bus;
 }
@@ -754,11 +796,11 @@ $("svcSel").addEventListener("change", e => setService(e.target.value, true));
 $("svcQ").addEventListener("input", renderServiceSelect);
 $("stopSel").addEventListener("change", e => {
   S.stop = e.target.value || null; if (S.stop) store.set("gb:stop:" + S.svc.id, S.stop);
-  S.demoT0 = Date.now(); chooseTrip(); renderStatic(); renderLive(); poll();
+  S.runManual = false; S.demoT0 = Date.now(); chooseTrip(); renderStatic(); renderLive(); poll();
   histPickTrip(false); if (S.mode === "hist") renderHistory();
   if (S.mode === "map") renderMap();
 });
-$("runSel").addEventListener("change", e => { S.tripId = e.target.value; S.demoT0 = Date.now(); renderStatic(); renderLive(); poll(); if (S.mode === "map") renderMap(); });
+$("runSel").addEventListener("change", e => { S.runManual = true; S.tripId = e.target.value; S.demoT0 = Date.now(); renderStatic(); renderLive(); poll(); if (S.mode === "map") renderMap(); });
 $("tabLive").addEventListener("click", () => setMode("live"));
 $("tabMap").addEventListener("click", () => setMode("map"));
 $("tabHist").addEventListener("click", () => setMode("hist"));
