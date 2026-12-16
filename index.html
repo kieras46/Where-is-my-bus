@@ -82,6 +82,17 @@ button, select, input { font: inherit; color: inherit; }
 .blind .via { font-family: var(--font-body); font-size: 13px; color: #b9bfca; margin-top: 4px; text-transform: none; }
 
 .controls { display: grid; gap: 12px; }
+div.field { display: grid; gap: 4px; font-size: 14px; color: var(--muted); min-width: 0; }
+.dirs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dir { display: flex; align-items: center; gap: 10px; text-align: left; padding: 10px 12px; border: 2px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--fg); font: inherit; cursor: pointer; min-height: 52px; }
+.dir .dot { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--muted); box-sizing: border-box; display: grid; place-items: center; }
+.dir[aria-checked="true"] { border-color: var(--accent); }
+.dir[aria-checked="true"] .dot { border-color: var(--accent); }
+.dir[aria-checked="true"] .dot::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.dir .tx { display: grid; line-height: 1.15; }
+.dir .tx b { font-size: 16px; }
+.dir .tx small { font-size: 12.5px; color: var(--muted); }
+.dir:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 label.field { display: grid; gap: 4px; font-size: 14px; color: var(--muted); min-width: 0; }
 select, input[type="search"] { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-size: 16px; min-width: 0; }
 input[type="search"] { padding-block: 9px; }
@@ -168,6 +179,13 @@ footer button { border: 1px solid var(--line); background: var(--surface); borde
       <input type="search" id="svcQ" autocomplete="off" hidden>
       <select id="svcSel"></select>
     </label>
+    <div class="field" id="dirField" hidden>
+      <span id="dirLabel"></span>
+      <div class="dirs" role="radiogroup" aria-labelledby="dirLabel">
+        <button type="button" role="radio" id="dirAM" class="dir" aria-checked="false"><span class="dot" aria-hidden="true"></span><span class="tx"><b>AM</b><small id="dirAMt"></small></span></button>
+        <button type="button" role="radio" id="dirPM" class="dir" aria-checked="false"><span class="dot" aria-hidden="true"></span><span class="tx"><b>PM</b><small id="dirPMt"></small></span></button>
+      </div>
+    </div>
     <label class="field"><span id="stopLabel"></span><select id="stopSel"></select></label>
     <label class="field" id="runField" hidden><span id="runLabel"></span><select id="runSel"></select></label>
   </div>
@@ -234,7 +252,7 @@ const I18N = {
     histLoading: "Loading…", histErr: "Could not load history. Try again.", histDemo: "History is not available in demo mode.",
     histNote: "Actual times are estimated from GPS positions recorded about once a minute, so they can be a minute or so off.",
     colStop: "Stop", colSched: "Sched.", colExp: "Expected", colActual: "Actual", yourStop: "Your stop",
-    reached: (n, t) => `Reached ${n} at ${t}`, notRecorded: "Your stop was not recorded on this trip.", dash: "–", vehicle: id => `Vehicle ${id}`, schoolService: "School service", operatedBy: n => `Operated by ${n}`, more: n => `+${n} more bus${n > 1 ? "es" : ""} on this run`, otherBus: "Another bus:", runAt: t => `run ${t}`, otherSched: "scheduled", otherExp: "expected", otherPassed: "already passed your stop", otherNoPos: "no position yet",
+    reached: (n, t) => `Reached ${n} at ${t}`, notRecorded: "Your stop was not recorded on this trip.", dash: "–", vehicle: id => `Vehicle ${id}`, schoolService: "School service", operatedBy: n => `Operated by ${n}`, more: n => `+${n} more bus${n > 1 ? "es" : ""} on this run`, dirLabel: "Journey", dirAM: "to school", dirPM: "from school", otherBus: "Another bus:", runAt: t => `run ${t}`, otherSched: "scheduled", otherExp: "expected", otherPassed: "already passed your stop", otherNoPos: "no position yet",
     mapRoute: "Whole route", mapBus: "Find the bus", mapPick: "Choose your stop to see the route on the map.",
     mapErr: "The map could not be loaded. Check your connection and try again.",
     mapNote: "Purple line: bus route. Dots: stops (grey = already passed). Map © OpenStreetMap contributors."
@@ -256,7 +274,7 @@ const I18N = {
     histLoading: "Ładowanie…", histErr: "Nie można pobrać historii. Spróbuj ponownie.", histDemo: "Historia nie jest dostępna w trybie pokazowym.",
     histNote: "Rzeczywiste godziny są szacowane z pozycji GPS zapisywanych mniej więcej raz na minutę, więc mogą się różnić o minutę.",
     colStop: "Przystanek", colSched: "Plan", colExp: "Oczek.", colActual: "Fakt", yourStop: "Twój przystanek",
-    reached: (n, t) => `Dojechał do: ${n} o ${t}`, notRecorded: "Nie zarejestrowano Twojego przystanku w tym kursie.", dash: "–", vehicle: id => `Pojazd ${id}`, schoolService: "Autobus szkolny", operatedBy: n => `Operator: ${n}`, more: n => `+${n} ${n === 1 ? "autobus" : "autobusy"} więcej na tym kursie`, otherBus: "Drugi autobus:", runAt: t => `kurs ${t}`, otherSched: "planowo", otherExp: "oczekiwany", otherPassed: "już minął Twój przystanek", otherNoPos: "brak pozycji",
+    reached: (n, t) => `Dojechał do: ${n} o ${t}`, notRecorded: "Nie zarejestrowano Twojego przystanku w tym kursie.", dash: "–", vehicle: id => `Pojazd ${id}`, schoolService: "Autobus szkolny", operatedBy: n => `Operator: ${n}`, more: n => `+${n} ${n === 1 ? "autobus" : "autobusy"} więcej na tym kursie`, dirLabel: "Przejazd", dirAM: "do szkoły", dirPM: "ze szkoły", otherBus: "Drugi autobus:", runAt: t => `kurs ${t}`, otherSched: "planowo", otherExp: "oczekiwany", otherPassed: "już minął Twój przystanek", otherNoPos: "brak pozycji",
     mapRoute: "Cała trasa", mapBus: "Znajdź autobus", mapPick: "Wybierz swój przystanek, aby zobaczyć trasę na mapie.",
     mapErr: "Nie można wczytać mapy. Sprawdź połączenie i spróbuj ponownie.",
     mapNote: "Fioletowa linia: trasa autobusu. Kropki: przystanki (szare = już minięte). Mapa © współtwórcy OpenStreetMap."
@@ -267,7 +285,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
 const demoMode = !CONFIG.API_BASE;
-const S = { runManual: false, lang: store.get("gb:lang") === "pl" ? "pl" : "en", mode: "live", services: [], svc: null, stop: null, tripId: null, vehicles: [], fetchedAt: null, error: false, demoT0: Date.now() };
+const S = { dir: null, runManual: false, lang: store.get("gb:lang") === "pl" ? "pl" : "en", mode: "live", services: [], svc: null, stop: null, tripId: null, vehicles: [], fetchedAt: null, error: false, demoT0: Date.now() };
 const HIST = { svcId: null, days: [], date: null, trips: [], sel: null, state: "idle", err: "" }; // state: idle | loading | ok | err
 const MAP = { ready: null, map: null, group: null, key: "", stops: [], userIdx: -1, bus: null, bounds: null };
 const t = () => I18N[S.lang];
@@ -495,12 +513,14 @@ async function histLoadDay() {
   } catch (e) { HIST.state = "err"; HIST.err = String(e.message || e); }
   renderHistory();
 }
+const histVisible = () => HIST.trips.filter(h => inDir(h.trip));   // only the chosen journey (AM / PM)
 function histPickTrip(force) {
-  if (!HIST.trips.length) { HIST.sel = null; return; }
+  const vis = histVisible();
+  if (!vis.length) { HIST.sel = null; return; }
   const has = h => h.trip.stops.some(([a]) => a === S.stop);
-  if (!force && HIST.sel != null && HIST.trips[HIST.sel] && has(HIST.trips[HIST.sel])) return;
-  const i = HIST.trips.findIndex(has);
-  HIST.sel = i >= 0 ? i : 0;
+  if (!force && HIST.sel != null && vis.includes(HIST.trips[HIST.sel]) && has(HIST.trips[HIST.sel])) return;
+  const f = vis.find(has) || vis[0];
+  HIST.sel = HIST.trips.indexOf(f);
 }
 
 /* ---- selects ---- */
@@ -514,9 +534,42 @@ function renderServiceSelect() {
     : school.concat(reg).map(opt).join("");
   $("svcQ").hidden = S.services.length < 8; $("svcQ").placeholder = L.search;
 }
+/* AM = trip starts before midday (to school), PM = after (from school) */
+const tripDir = tr => (+tr.depart.slice(0, 2) < 12 ? "AM" : "PM");
+const dirsOf = svc => ["AM", "PM"].filter(d => svc.trips.some(tr => tripDir(tr) === d));
+const useDir = () => S.svc && S.svc.kind === "school" && dirsOf(S.svc).length > 1;
+const inDir = tr => !useDir() || tripDir(tr) === S.dir;
+function defaultDir(svc, stop) {
+  const ds = dirsOf(svc), fit = stop ? ds.filter(d => svc.trips.some(tr => tripDir(tr) === d && tr.stops.some(([a]) => a === stop))) : ds;
+  const pool = fit.length ? fit : ds, tod = new Date().getHours() < 12 ? "AM" : "PM";
+  return pool.includes(tod) ? tod : pool[0];
+}
+const legacyStop = svc => store.get("gb:stop:" + svc.id) || (svc.oldIds || []).map(o => store.get("gb:stop:" + o)).find(Boolean);
+function servesStop(d, stop) {
+  return !!stop && S.svc.trips.some(tr => (!useDir() || tripDir(tr) === d) && tr.stops.some(([a]) => a === stop));
+}
+function restoreStop(d) {
+  const c = (useDir() && store.get(`gb:stop:${S.svc.id}:${d}`)) || legacyStop(S.svc);
+  return servesStop(d, c) ? c : null;
+}
+function renderDir() {
+  const L = t(), on = useDir();
+  $("dirField").hidden = !on; if (!on) return;
+  $("dirLabel").textContent = L.dirLabel; $("dirAMt").textContent = L.dirAM; $("dirPMt").textContent = L.dirPM;
+  $("dirAM").setAttribute("aria-checked", String(S.dir === "AM")); $("dirPM").setAttribute("aria-checked", String(S.dir === "PM"));
+}
+function setDir(d) {
+  if (S.dir === d) return;
+  S.dir = d; store.set("gb:dir:" + S.svc.id, d);
+  S.stop = restoreStop(d);                                    // the stop I used for this journey last time (they differ AM / PM)
+  S.runManual = false; S.demoT0 = Date.now();
+  renderDir(); renderStopSelect(); chooseTrip(); renderStatic(); renderLive(); poll();
+  histPickTrip(false); if (S.mode === "hist") renderHistory();
+  if (S.mode === "map") { MAP.key = ""; renderMap(); }
+}
 function renderStopSelect() {
   const L = t(), groups = new Map();
-  S.svc.trips.forEach(tr => {
+  S.svc.trips.filter(inDir).forEach(tr => {
     const key = tr.dest || tr.direction || "";
     if (!groups.has(key)) groups.set(key, new Map());
     tr.stops.forEach(([a, tm]) => { const g = groups.get(key); if (!g.has(a)) g.set(a, []); g.get(a).push(tm); });
@@ -542,7 +595,7 @@ function daysText(tr) {
 function chooseTrip(keepId) {
   const L = t(); $("runField").hidden = true;
   if (!S.stop) { S.tripId = null; return; }
-  const cands = S.svc.trips.filter(tr => tr.stops.some(([a]) => a === S.stop));
+  const cands = S.svc.trips.filter(tr => inDir(tr) && tr.stops.some(([a]) => a === S.stop));
   const now = Date.now();
   const at = tr => schedMs(tr.stops.find(([a]) => a === S.stop)[1], now);
   let pick = cands.find(tr => tr.id === keepId);
@@ -557,12 +610,11 @@ function chooseTrip(keepId) {
 function setService(id, fresh) {
   S.svc = S.services.find(s => s.id === id) || S.services.find(s => (s.oldIds || []).includes(id)) || S.services[0];
   if (fresh) store.set("gb:svc", S.svc.id);
-  const saved = store.get("gb:stop:" + S.svc.id) || (S.svc.oldIds || []).map(o => store.get("gb:stop:" + o)).find(Boolean);
-  const known = S.svc.trips.some(tr => tr.stops.some(([a]) => a === saved));
-  S.stop = known ? saved : (demoMode && S.svc.stops["43000632501"] ? "43000632501" : null);
+  { const sd = store.get("gb:dir:" + S.svc.id); S.dir = dirsOf(S.svc).includes(sd) ? sd : defaultDir(S.svc, legacyStop(S.svc)); }
+  S.stop = restoreStop(S.dir) || (demoMode && S.svc.stops["43000632501"] ? "43000632501" : null);
   S.vehicles = []; S.runManual = false; S.demoT0 = Date.now();
   HIST.svcId = null; HIST.date = null; HIST.trips = []; HIST.sel = null; HIST.state = "idle";
-  renderServiceSelect(); renderStopSelect(); chooseTrip(); renderStatic(); renderLive(); poll();
+  renderServiceSelect(); renderDir(); renderStopSelect(); chooseTrip(); renderStatic(); renderLive(); poll();
   if (S.mode === "map") renderMap();
   if (S.mode === "hist") histLoadDays();
 }
@@ -675,9 +727,10 @@ function renderHistory() {
   $("hDate").innerHTML = HIST.days.map(d => `<option value="${d}"${d === HIST.date ? " selected" : ""}>${dl(d)}</option>`).join("");
   const h = HIST.trips[HIST.sel];
   if (!h) return msg(L.histNoTrips);
-  if (HIST.trips.length > 1) {
+  const vis = histVisible();
+  if (vis.length > 1) {
     $("hTripField").hidden = false;
-    $("hTrip").innerHTML = HIST.trips.map((x, i) => `<option value="${i}"${i === HIST.sel ? " selected" : ""}>${x.dep} → ${esc(x.trip.dest)}</option>`).join("");
+    $("hTrip").innerHTML = vis.map(x => { const i = HIST.trips.indexOf(x); return `<option value="${i}"${i === HIST.sel ? " selected" : ""}>${x.dep} → ${esc(x.trip.dest)}</option>`; }).join("");
   }
 
   const tr = h.trip, act = computeActuals(tr, h.raw.samples), base = h.raw.samples[0][0];
@@ -795,12 +848,14 @@ async function renderMap() {
 $("svcSel").addEventListener("change", e => setService(e.target.value, true));
 $("svcQ").addEventListener("input", renderServiceSelect);
 $("stopSel").addEventListener("change", e => {
-  S.stop = e.target.value || null; if (S.stop) store.set("gb:stop:" + S.svc.id, S.stop);
+  S.stop = e.target.value || null; if (S.stop) { store.set("gb:stop:" + S.svc.id, S.stop); if (useDir()) store.set(`gb:stop:${S.svc.id}:${S.dir}`, S.stop); }
   S.runManual = false; S.demoT0 = Date.now(); chooseTrip(); renderStatic(); renderLive(); poll();
   histPickTrip(false); if (S.mode === "hist") renderHistory();
   if (S.mode === "map") renderMap();
 });
 $("runSel").addEventListener("change", e => { S.runManual = true; S.tripId = e.target.value; S.demoT0 = Date.now(); renderStatic(); renderLive(); poll(); if (S.mode === "map") renderMap(); });
+$("dirAM").addEventListener("click", () => setDir("AM"));
+$("dirPM").addEventListener("click", () => setDir("PM"));
 $("tabLive").addEventListener("click", () => setMode("live"));
 $("tabMap").addEventListener("click", () => setMode("map"));
 $("tabHist").addEventListener("click", () => setMode("hist"));
@@ -811,7 +866,7 @@ $("hDate").addEventListener("change", e => { HIST.date = e.target.value; histLoa
 $("hTrip").addEventListener("change", e => { HIST.sel = +e.target.value; renderHistory(); });
 $("langBtn").addEventListener("click", () => {
   S.lang = S.lang === "pl" ? "en" : "pl"; store.set("gb:lang", S.lang);
-  if (S.svc) { renderServiceSelect(); renderStopSelect(); chooseTrip(S.tripId); renderStatic(); renderLive(); renderHistory(); if (S.mode === "map") { MAP.key = ""; renderMap(); } }
+  if (S.svc) { renderServiceSelect(); renderDir(); renderStopSelect(); chooseTrip(S.tripId); renderStatic(); renderLive(); renderHistory(); if (S.mode === "map") { MAP.key = ""; renderMap(); } }
 });
 
 (async function start() {
